@@ -1,0 +1,94 @@
+name: ${SGLANG_PROJECT_NAME:-sglang-qwen4-l20}
+
+services:
+  sglang-qwen4:
+    image: ${SGLANG_IMAGE:-local/sglang-qwen4-35b-a3b:l20-pr38144-pr55617}
+    build:
+      context: .
+      dockerfile: Dockerfile
+      network: ${SGLANG_BUILD_NETWORK:-default}
+      args:
+        BASE_IMAGE: ${SGLANG_BASE_IMAGE:-lmsysorg/sglang@sha256:a574b8c4d271459718a64f9dacd5ba373fcd4e75ee99770abeab4203557eccbd}
+        BASE_IMAGE_DIGEST: ${SGLANG_BASE_IMAGE_DIGEST-sha256:a574b8c4d271459718a64f9dacd5ba373fcd4e75ee99770abeab4203557eccbd}
+        SGLANG_VERSION: ${SGLANG_BUILD_SGLANG_VERSION-0.5.24.dev1+gcd1dc28}
+        FAST_TOPK_SHA256: ${SGLANG_BUILD_FAST_TOPK_SHA256-62051c47f149e999a5ee7a8288b71a289123a7823242cfa88b4e0185836baf67}
+        INTERFACE_SHA256: ${SGLANG_BUILD_INTERFACE_SHA256-0690ceaf0e01f4a37580e72f0d00ecf7efd18b292152680cdca11863c69215d2}
+    container_name: ${SGLANG_CONTAINER_NAME:-sglang-qwen4}
+    restart: "${SGLANG_RESTART:-no}"
+    pull_policy: ${SGLANG_PULL_POLICY:-missing}
+    gpus: all
+    ipc: host
+    cpus: ${SGLANG_CPUS:-32}
+    mem_limit: ${SGLANG_MEMORY_LIMIT:-96g}
+    memswap_limit: ${SGLANG_MEMSWAP_LIMIT:-96g}
+    ports:
+      - protocol: tcp
+        host_ip: ${SGLANG_BIND_IP:-127.0.0.1}
+        published: "${SGLANG_HOST_PORT:-30000}"
+        target: ${SGLANG_CONTAINER_PORT:-30000}
+    environment:
+      TZ: ${SGLANG_TZ:-Asia/Shanghai}
+      PYTHONUNBUFFERED: "1"
+      HF_HUB_OFFLINE: ${SGLANG_HF_HUB_OFFLINE:-1}
+      TRANSFORMERS_OFFLINE: ${SGLANG_TRANSFORMERS_OFFLINE:-1}
+      HF_HUB_DISABLE_TELEMETRY: "1"
+      SGLANG_SERVED_MODEL_NAME: ${SGLANG_SERVED_MODEL_NAME:-qwen4-35b-a3b}
+      SGLANG_LISTEN_HOST: ${SGLANG_LISTEN_HOST:-0.0.0.0}
+      SGLANG_CONTAINER_PORT: ${SGLANG_CONTAINER_PORT:-30000}
+      SGLANG_CONTEXT_LENGTH: ${SGLANG_CONTEXT_LENGTH:-262144}
+      SGLANG_MAX_TOTAL_NUM_TOKENS: ${SGLANG_MAX_TOTAL_NUM_TOKENS:-}
+      SGLANG_MAX_RUNNING_REQUESTS: ${SGLANG_MAX_RUNNING_REQUESTS:-8}
+      SGLANG_MEM_FRACTION_STATIC: ${SGLANG_MEM_FRACTION_STATIC:-0.85}
+      SGLANG_CHUNKED_PREFILL_SIZE: ${SGLANG_CHUNKED_PREFILL_SIZE:-2048}
+      SGLANG_TP_SIZE: ${SGLANG_TP_SIZE:-1}
+      SGLANG_ATTENTION_BACKEND: ${SGLANG_ATTENTION_BACKEND:-triton}
+      SGLANG_LINEAR_ATTN_PREFILL_BACKEND: ${SGLANG_LINEAR_ATTN_PREFILL_BACKEND:-triton}
+      SGLANG_LINEAR_ATTN_DECODE_BACKEND: ${SGLANG_LINEAR_ATTN_DECODE_BACKEND:-triton}
+      SGLANG_MAMBA_SSM_DTYPE: ${SGLANG_MAMBA_SSM_DTYPE:-bfloat16}
+      SGLANG_QSA_INDEXER_DTYPE: ${SGLANG_QSA_INDEXER_DTYPE:-bfloat16}
+      SGLANG_KV_CACHE_DTYPE: ${SGLANG_KV_CACHE_DTYPE:-bfloat16}
+      SGLANG_FP4_GEMM_BACKEND: ${SGLANG_FP4_GEMM_BACKEND:-marlin}
+      SGLANG_CUDA_GRAPH_BACKEND_PREFILL: ${SGLANG_CUDA_GRAPH_BACKEND_PREFILL:-disabled}
+      SGLANG_REASONING_PARSER: ${SGLANG_REASONING_PARSER:-qwen4}
+      SGLANG_TOOL_CALL_PARSER: ${SGLANG_TOOL_CALL_PARSER:-qwen4}
+      SGLANG_TRUST_REMOTE_CODE: ${SGLANG_TRUST_REMOTE_CODE:-true}
+      SGLANG_PLE_OFFLOAD_EMBEDDING: ${SGLANG_PLE_OFFLOAD_EMBEDDING:-true}
+      SGLANG_DISABLE_RADIX_CACHE: ${SGLANG_DISABLE_RADIX_CACHE:-true}
+      SGLANG_ENABLE_METRICS: ${SGLANG_ENABLE_METRICS:-true}
+      SGLANG_ALLOW_LOCAL_MEDIA_FILES: ${SGLANG_ALLOW_LOCAL_MEDIA_FILES:-false}
+      SGLANG_ALLOWED_MEDIA_DOMAINS: ${SGLANG_ALLOWED_MEDIA_DOMAINS-media-disabled.invalid}
+      SGLANG_EXTRA_ARGS: ${SGLANG_EXTRA_ARGS:-}
+    volumes:
+      - type: bind
+        source: ${SGLANG_MODEL_PATH:-/data/models/Qwen4-35B-A3B-NVFP4}
+        target: /model
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${SGLANG_CACHE_DIR:-/data/cache/sglang-qwen4}
+        target: /root/.cache
+        read_only: false
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${SGLANG_LOCALTIME_PATH:-/etc/localtime}
+        target: /etc/localtime
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.environ['SGLANG_CONTAINER_PORT'] + '/health', timeout=5).read()"
+      interval: ${SGLANG_HEALTH_INTERVAL:-30s}
+      timeout: ${SGLANG_HEALTH_TIMEOUT:-10s}
+      retries: ${SGLANG_HEALTH_RETRIES:-5}
+      start_period: ${SGLANG_HEALTH_START_PERIOD:-30m}
+    logging:
+      driver: json-file
+      options:
+        max-size: ${SGLANG_LOG_MAX_SIZE:-50m}
+        max-file: "${SGLANG_LOG_MAX_FILE:-3}"

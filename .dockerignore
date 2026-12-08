@@ -1,0 +1,10 @@
+.git
+.env
+.env.*
+!.env.example
+docker-compose.yml
+README.md
+verify_model.sh
+models/
+*.tar
+*.tar.gz
