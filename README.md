@@ -19,6 +19,25 @@ Dockerfile 在构建时检查 SGLang 版本、两份补丁哈希和启动器语�
 跳过。基础镜像的 NVIDIA 入口保持不变。两个 PR 尚未合入，L20/NVFP4 仍属实验组合；补丁以
 完整文件形式保存在 `patches/`，构建时按上述 SHA-256 校验。
 
+## 性能
+
+同一镜像与模型在单张 L20 实测（单流按 `usage.completion_tokens` 计，剔除 TTFT 和启动预热）：
+
+| 场景 | 默认配置 | MTP + 拒绝采样 |
+|---|---|---|
+| 单流流式 greedy | 104.3 tok/s | 139.8 tok/s |
+| 单流非流式 | 101.8 tok/s | 128.2 tok/s |
+| 单流采样 | 99.1 tok/s | 102.9–126.3 tok/s |
+| 2 并发聚合 | 181.2 tok/s | 181.1 tok/s |
+| 4 并发聚合 | 317–323 tok/s | 303.9–316.4 tok/s |
+| 8k / 200k prefill | 1,041 ms / 未测 | 1,040 ms / 23,471 ms |
+
+MTP 通过 `SGLANG_EXTRA_ARGS` 开启：
+
+```text
+--speculative-algorithm=NEXTN --speculative-num-steps=3 --speculative-eagle-topk=1 --speculative-num-draft-tokens=4 --speculative-use-rejection-sampling
+```
+
 ## 文件
 
 ```text
